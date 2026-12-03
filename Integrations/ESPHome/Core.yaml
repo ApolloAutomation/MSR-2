@@ -350,6 +350,9 @@ binary_sensor:
     id: radar_zone_1_occupancy
     device_class: occupancy
     icon: mdi:motion-sensor
+    filters:
+      # Hold occupied through radar noise
+      - delayed_off: 2s
     lambda: |-
       // Zones compare the radar's own distances (get_raw_state), not the values sent to Home
       // Assistant: those are throttled to one a second, skip moves under 5 cm with Reduce DB
@@ -372,6 +375,9 @@ binary_sensor:
     id: radar_zone_2_occupancy
     device_class: occupancy
     icon: mdi:motion-sensor
+    filters:
+      # Hold occupied through radar noise
+      - delayed_off: 2s
     lambda: |-
       // The radar's own distances, as in Zone 1. This zone only counts distances above the
       // previous zone's end, so a 0 cm reading never lands here.
@@ -390,6 +396,9 @@ binary_sensor:
     id: radar_zone_3_occupancy
     device_class: occupancy
     icon: mdi:motion-sensor
+    filters:
+      # Hold occupied through radar noise
+      - delayed_off: 2s
     lambda: |-
       // The radar's own distances, as in Zone 1. This zone only counts distances above the
       // previous zone's end, so a 0 cm reading never lands here.
