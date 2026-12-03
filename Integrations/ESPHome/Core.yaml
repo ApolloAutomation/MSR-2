@@ -70,6 +70,15 @@ esphome:
               if (id(ltr303_fitted))
                 return "LTR-303ALS";
               return "Not detected";
+    - priority: 600
+      then:
+        - lambda: |-
+            // Count successful manifest checks only
+            id(update_http_request).add_on_state_callback([]() {
+              auto *u = id(update_http_request);
+              if (!u->status_has_error() && u->state != update::UPDATE_STATE_INSTALLING)
+                id(fw_checks_ok)++;
+            });
     - priority: -100
       then:
         - script.execute: apply_ota_source
@@ -132,6 +141,10 @@ http_request:
   buffer_size_tx: 2048
 
 globals:
+  - id: fw_checks_ok
+    restore_value: no
+    type: uint32_t
+    initial_value: '0'
   - id: button_press_timestamp
     restore_value: no
     type: uint32_t
@@ -1091,10 +1104,8 @@ script:
   - id: install_selected_channel
     mode: single
     then:
-      # Mark the cached firmware URL as old. Only a successful check replaces it.
-      - lambda: |-
-          std::string &fw = const_cast<std::string &>(id(update_http_request).update_info.firmware_url);
-          if (fw.rfind('!', 0) != 0) fw.insert(0, "!");
+      # Only checks after this press count
+      - lambda: 'id(fw_checks_ok) = 0;'
       - script.execute: request_channel_manifest
       # Wait for a check without error whose firmware sits in the directory of
       # the selected channel's manifest (relative Pages paths are merged with
@@ -1105,18 +1116,17 @@ script:
             lambda: |-
               const char *src = id(update_http_request).get_source_url();
               const size_t dir = strrchr(src, '/') - src + 1;
-              return !id(update_http_request).status_has_error() &&
+              return id(fw_checks_ok) > 0 && !id(update_http_request).status_has_error() &&
                      strncmp(id(update_http_request).update_info.firmware_url.c_str(), src, dir) == 0;
       - script.stop: request_channel_manifest
       - lambda: |-
-          std::string &fw = const_cast<std::string &>(id(update_http_request).update_info.firmware_url);
+          const std::string &fw = id(update_http_request).update_info.firmware_url;
           const char *src = id(update_http_request).get_source_url();
           const size_t dir = strrchr(src, '/') - src + 1;
           const bool err = id(update_http_request).status_has_error();
           const char *why = nullptr;
-          if (fw.rfind('!', 0) == 0) {
+          if (id(fw_checks_ok) == 0) {
             why = err ? "the manifest check failed" : "no manifest arrived within 20s";
-            fw.erase(0, 1);  // put the old URL back for the update entity
           } else if (err || strncmp(fw.c_str(), src, dir) != 0) {
             why = "the manifest that arrived is not from the selected channel";
           }

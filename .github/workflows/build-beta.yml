@@ -15,6 +15,8 @@ permissions:
 concurrency:
   group: build-beta-${{ github.ref }}
   cancel-in-progress: false
+  # Keep newer pending runs from being replaced
+  queue: max
 
 jobs:
   beta:
